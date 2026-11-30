@@ -624,6 +624,19 @@
         "dt": 85.9,
         "lpg": 62.5
       }
+    },
+    {
+      "date": "2026-11-30",
+      "observed_at": "2026-11-30T21:25:16.123Z",
+      "source_url": "https://euro5.ua/tsiny-na-palne/",
+      "prices_uah_l_with_vat": {
+        "a95": 69.9,
+        "a95premium": 79.9,
+        "a92": 67.9,
+        "dtPremium": 93.9,
+        "dt": 85.9,
+        "lpg": 62.5
+      }
     }
   ]
 }
