@@ -540,7 +540,13 @@ function renderCompetitionForecast(data){
   document.getElementById('competitionTwoPct').textContent=`${num.format(two)}%`;
   document.getElementById('competitionOneBar').style.width=`${Math.max(0,Math.min(100,one))}%`;
   document.getElementById('competitionTwoBar').style.width=`${Math.max(0,Math.min(100,two))}%`;
-  document.getElementById('competitionHistoryNote').textContent=fc.history_note || '';
+  const historyNote=document.getElementById('competitionHistoryNote');
+  const historyText=String(fc.history_note||'');
+  const sampleCount=historyText.match(/лише\s+(\d+)\s+завершен/iu)?.[1];
+  historyNote.classList.toggle('low-sample',Boolean(sampleCount));
+  historyNote.textContent=sampleCount
+    ? `Увага: прогноз спирається лише на \${sampleCount} завершені тендери. \${historyText}`
+    : historyText;
   const mode=recommendedCompetitionMode(data);
   document.getElementById('reviewCompetitionMode').value=mode;
   document.getElementById('competitionModeReason').textContent=
@@ -786,13 +792,17 @@ function renderRequirements(items,readCount=0){
         note.textContent='Це фрагмент; повний пункт доступний у документі.';li.append(note);
       }
       const citation=document.createElement('small');citation.className='requirement-source';
-      citation.appendChild(document.createTextNode(`Джерело: ${item.source.title}${item.source.location?`, ${item.source.location}`:''}`));
-      const sourceUrl=safeDocumentCitationUrl(item.source.url);
-      if(sourceUrl){
-        citation.appendChild(document.createTextNode(' · '));
-        const link=document.createElement('a');link.href=sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
-        link.textContent='Відкрити документ';citation.appendChild(link);
-      }
+      const itemSources=item.sources?.length?item.sources:[item.source];
+      itemSources.forEach((source,index)=>{
+        if(index)citation.appendChild(document.createTextNode(' · '));
+        citation.appendChild(document.createTextNode(`Джерело\${itemSources.length>1?' '+(index+1):''}: \${source.title}\${source.location?`, \${source.location}`:''}`));
+        const sourceUrl=safeDocumentCitationUrl(source.url);
+        if(sourceUrl){
+          citation.appendChild(document.createTextNode(' · '));
+          const link=document.createElement('a');link.href=sourceUrl;link.target='_blank';link.rel='noopener noreferrer';
+          link.textContent='Відкрити документ';citation.appendChild(link);
+        }
+      });
       li.append(citation);list.append(li);
     }
     group.append(list);groupLi.append(group);ul.append(groupLi);
@@ -811,20 +821,40 @@ function requirementGroup(item){
 }
 
 function uniqueRequirementItems(items){
-  const rows=new Map();
+  const rows=[];
+  const normalize=value=>String(value||'').replace(/^(?:Строк оплати|Строк постачання):\s*/iu,'').replace(/[\u00a0\u202f\s]+/gu,' ').trim().toLowerCase();
+  const paymentDays=value=>{
+    const match=String(value||'').match(/(?:впродовж|протягом|у строк|в строк|не пізніше ніж за)\s+(\d{1,3})\s*(?:(?:\([^)]{1,60}\))\s*)?(робоч[а-яіїєґ]*|календарн[а-яіїєґ]*|банківськ[а-яіїєґ]*)?\s*дн[а-яіїєґ]*/iu);
+    return match?match[1]+':'+String(match[2]||'').toLowerCase():null;
+  };
+  const similarPaymentClause=(a,b)=>{
+    if(requirementGroup(a)!=='Оплата та розрахунки'||requirementGroup(b)!=='Оплата та розрахунки')return false;
+    const da=paymentDays(a.text),db=paymentDays(b.text);
+    if(!da||da!==db)return false;
+    const ta=new Set(normalize(a.text).match(/[\p{L}\p{N}]+/gu)||[]);
+    const tb=new Set(normalize(b.text).match(/[\p{L}\p{N}]+/gu)||[]);
+    const smaller=ta.size<=tb.size?ta:tb,larger=ta.size<=tb.size?tb:ta;
+    if(smaller.size<4)return false;
+    let shared=0;for(const token of smaller)if(larger.has(token))shared++;
+    return shared/smaller.size>=0.8;
+  };
+  const sources=item=>item.sources?.length?item.sources:[item.source];
+  const prefer=(a,b)=>{
+    const doc=x=>Boolean(x.source?.url&&String(x.source.url).includes('/tender-document?'));
+    const quote=x=>!/^(?:Строк оплати|Строк постачання):\s*/iu.test(x.text);
+    return (doc(b)&&!doc(a))||(doc(a)===doc(b)&&quote(b)&&!quote(a))?b:a;
+  };
   for(const item of Array.isArray(items)?items:[]){
     if(item?.source_verified!==true||!item?.source?.title||typeof item.text!=='string'||!item.text.trim())continue;
-    const canonical=item.text.replace(/^(?:Строк оплати|Строк постачання):\s*/iu,'').replace(/[\u00a0\u202f\s]+/gu,' ').trim().toLowerCase();
-    const existing=rows.get(canonical);
-    const documentSource=Boolean(item.source.url&&String(item.source.url).includes('/tender-document?'));
-    const existingDocument=Boolean(existing?.source?.url&&String(existing.source.url).includes('/tender-document?'));
-    const explicitQuote=!/^(?:Строк оплати|Строк постачання):\s*/iu.test(item.text);
-    const existingQuote=existing&&!/^(?:Строк оплати|Строк постачання):\s*/iu.test(existing.text);
-    if(!existing||(documentSource&&!existingDocument)||(documentSource===existingDocument&&explicitQuote&&!existingQuote))rows.set(canonical,item);
+    const canonical=normalize(item.text);
+    const index=rows.findIndex(row=>normalize(row.text)===canonical||similarPaymentClause(row,item));
+    if(index<0){rows.push({...item,sources:sources(item)});continue;}
+    const existing=rows[index],chosen=prefer(existing,item),merged=[...sources(existing),...sources(item)];
+    const uniqueSources=[...new Map(merged.filter(source=>source?.title).map(source=>[String(source.title)+'|'+String(source.location||'')+'|'+String(source.url||''),source])).values()];
+    rows[index]={...chosen,sources:uniqueSources};
   }
-  return [...rows.values()];
+  return rows;
 }
-
 function safeDocumentCitationUrl(value){
   try{
     if(typeof value==='string'&&value.startsWith('/tender-document?')){
