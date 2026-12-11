@@ -438,6 +438,21 @@
           "retail": 93.49
         }
       }
+    },
+    {
+      "date": "2026-12-10",
+      "observed_at": "2026-12-11T00:23:02.422Z",
+      "source_url": "https://enkorr.ua/",
+      "prices_uah_l_with_vat": {
+        "a95": {
+          "wholesale": 67.52,
+          "retail": 79.95
+        },
+        "dt": {
+          "wholesale": 79.63,
+          "retail": 92.91
+        }
+      }
     }
   ]
 }
