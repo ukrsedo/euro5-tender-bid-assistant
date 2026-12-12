@@ -1,17 +1,11 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-11T01:32:28.819Z",
+  "updated_at": "2026-12-12T01:30:29.961Z",
   "sources": {
     "fuel": "https://index.minfin.com.ua/ua/markets/fuel/",
     "usd": "https://charts.finance.ua/ua/currency/official/-/1/usd"
   },
   "records": [
-    {
-      "date": "2025-11-06",
-      "a95": 58.39,
-      "dt": 56.51,
-      "usd": 42.0671
-    },
     {
       "date": "2025-11-10",
       "a95": 58.44,
@@ -1679,6 +1673,12 @@
       "a95": 79.95,
       "dt": 92.91,
       "usd": 45.153
+    },
+    {
+      "date": "2026-12-11",
+      "a95": 79.71,
+      "dt": 92.73,
+      "usd": 45.2543
     }
   ]
 }
